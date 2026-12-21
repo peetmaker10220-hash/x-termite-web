@@ -519,7 +519,7 @@ function openJob(j, presetCustomer, presetDate) {
     <div class="sec">📄 รายละเอียดงาน</div>
     <div class="f"><label>สถานะ</label><div class="radio"><label><input type="radio" name="fst" value="${CONFIRMED}"${J.isQuote(j) ? '' : ' checked'}> ยืนยันงานแล้ว</label><label><input type="radio" name="fst" value="${QUOTE}"${J.isQuote(j) ? ' checked' : ''}> ใบเสนอราคา (ยังไม่ยืนยัน)</label></div></div>
     <div class="pair"><div class="f"><label>วันที่ลงหน้างาน</label><div class="line"><input type="date" id="fsd" value="${toISO(j.serviceDate)}"><button class="btn sm" data-today="fsd">วันนี้</button></div></div>
-      <div class="f"><label>เวลานัดหมาย</label><input id="ftime" list="dlTime" value="${esc(j.serviceTime)}" placeholder="เช่น 09:30 (ว่าง = ไม่ระบุ)"></div></div>
+      <div class="f"><label>เวลานัดหมาย</label><input id="ftime" type="time" value="${esc(j.serviceTime)}"><div class="note">ปล่อยว่าง = ไม่ระบุเวลา</div></div></div>
     <div class="pair"><div class="f"><label>ประเภทงาน</label><input id="ftype" list="dlType" value="${esc(j.jobType)}"></div><div class="f"><label>ช่างที่รับผิดชอบ</label><input id="ftech" list="dlTech" value="${esc(j.technician)}"></div></div>
     <div class="pair"><div class="f"><label>พื้นที่ (ตร.ม.)</label><input id="farea" inputmode="decimal" value="${esc(j.area)}" placeholder="เช่น 120"></div><div class="f"><label>น้ำยาที่ใช้</label><input id="fchem" list="dlChem" value="${esc(j.chemical)}"></div></div>
     <div class="f"><label>หมายเหตุหน้างาน</label><textarea id="fremark" placeholder="เช่น บ้านเข้าถึงยาก, มีไม้ผุ, ไม่มีจุดฉีดปลวก ต้องเจาะท่อเพิ่ม">${esc(j.remark)}</textarea></div>
@@ -531,7 +531,10 @@ function openJob(j, presetCustomer, presetDate) {
       <div class="f"><label>วันที่ชำระ (ล่าสุด)</label><div class="line"><input type="date" id="fpd" value="${toISO(j.paymentDate)}"><button class="btn sm" data-today="fpd">วันนี้</button></div></div></div>
     <div id="fbal" class="b" style="margin-bottom:6px"></div>
     <div class="sec">🔔 การติดตามลูกค้า</div>
-    <div class="pair"><div class="f"><label>รอบนัดตรวจซ้ำ</label><input id="fevery" list="dlEvery" value="${everyLabel(every0)}"></div>
+    <div class="pair"><div class="f"><label>รอบนัดตรวจซ้ำ</label><div class="line"><select id="fevery">${[1, 2, 3, 4, 6, 12].map(n => `<option value="${n}"${every0 === n ? ' selected' : ''}>ทุก ${n} เดือน</option>`).join('')}
+        <option value="-1"${every0 < 0 ? ' selected' : ''}>ตรวจครั้งเดียว</option><option value="0"${every0 === 0 ? ' selected' : ''}>ไม่นัดตรวจซ้ำ</option>
+        <option value="c"${every0 > 0 && ![1, 2, 3, 4, 6, 12].includes(every0) ? ' selected' : ''}>กำหนดเอง (เดือน)…</option></select>
+        <input id="feveryN" type="number" min="1" max="120" style="max-width:90px" value="${every0 > 0 ? every0 : ''}" placeholder="เดือน"></div></div>
       <div class="f"><label>นัดตรวจครั้งแรก</label><div class="line"><input type="date" id="fnc" value="${toISO(j.nextCheckDate)}"></div></div></div>
     <div class="note" id="fckinfo"></div>
     <div class="ckt" id="fckt"></div>
@@ -543,7 +546,8 @@ function openJob(j, presetCustomer, presetDate) {
   ${dataList('dlTime', timeChoices().slice(1))}${dataList('dlType', suggestions('jobType', DEFAULT_TYPES))}${dataList('dlTech', suggestions('technician', []))}${dataList('dlChem', suggestions('chemical', DEFAULT_CHEMICALS))}${dataList('dlEvery', everyOpts)}`);
   const el = d.el, g = id => $('#' + id, el);
   let times = J.timeMap(j), rowsDates = [], prevByIndex = null;
-  const everyVal = () => { const v = g('fevery').value.trim(); if (!v || v === 'ตรวจครั้งเดียว') return -1; if (v === 'ไม่นัดตรวจซ้ำ') return 0; const dg = v.replace(/\D/g, ''); return dg && dg.length <= 3 ? +dg : -2; };
+  const everyVal = () => { const v = g('fevery').value; if (v !== 'c') return +v; const n = parseInt(g('feveryN').value, 10); return n >= 1 && n <= 120 ? n : -2; };
+  const showN = () => { g('feveryN').style.display = g('fevery').value === 'c' ? '' : 'none'; };
   const readTimes = () => { const arr = $$('[data-ckt]', el).map(i => i.value.trim()); return arr; };
   function refreshChecks(keepIndex) {
     const ev = everyVal(), info = g('fckinfo'), box = g('fckt');
@@ -559,7 +563,7 @@ function openJob(j, presetCustomer, presetDate) {
     box.innerHTML = `<table><thead><tr><th>ครั้งที่</th><th>วันนัดตรวจ</th><th>เวลา</th><th>สถานะ</th></tr></thead><tbody>${all.map((dt, k) => {
       const ds = fmtDate(dt), t = prevByIndex ? (prevByIndex[k] || '') : (times.get(ds) || '');
       const st = !next || dt < next ? '<span class="grn">ติดตามแล้ว</span>' : sameDay(dt, next) ? '<b style="color:var(--org)">ครั้งถัดไป</b>' : '';
-      return `<tr><td class="c">${k + 1}</td><td class="c">${ds}</td><td><input data-ckt="${k}" list="dlTime" value="${esc(t)}" placeholder="${main ? esc(main) + ' (ตามนัดหลัก)' : 'ไม่ระบุ'}"></td><td class="c">${st}</td></tr>`;
+      return `<tr><td class="c">${k + 1}</td><td class="c">${ds}</td><td><div class="line" style="align-items:center"><input data-ckt="${k}" type="time" value="${esc(t)}" style="max-width:130px"><span class="note">${t ? '' : main ? 'ตามนัดหลัก ' + esc(main) : ''}</span></div></td><td class="c">${st}</td></tr>`;
     }).join('')}</tbody></table>`;
     rowsDates = all; prevByIndex = null;
   }
@@ -576,11 +580,13 @@ function openJob(j, presetCustomer, presetDate) {
     b.textContent = left <= 0 ? 'ชำระครบแล้ว' : 'คงเหลือ ' + money(left) + ' บาท'; b.style.color = left <= 0 ? 'var(--g)' : !pd ? 'var(--red)' : 'var(--org)';
   }
   g('fsd').addEventListener('change', updateNext);
-  g('fevery').addEventListener('change', () => { touched = false; updateNext(); });
-  g('fevery').addEventListener('input', () => { if (g('fevery').value.match(/^(ทุก \d+ เดือน|ตรวจครั้งเดียว|ไม่นัดตรวจซ้ำ)$/)) { touched = false; updateNext(); } });
+  g('fevery').addEventListener('change', () => { showN(); if (g('fevery').value === 'c') g('feveryN').focus(); touched = false; updateNext(); });
+  g('feveryN').addEventListener('input', () => { touched = false; updateNext(); });
+  showN();
   g('fnc').addEventListener('change', () => { touched = true; refreshChecks(true); });
   g('ffu').addEventListener('change', () => refreshChecks(true));
   g('ftime').addEventListener('change', () => refreshChecks(true));
+  g('fckt').addEventListener('change', e => { if (e.target.matches('[data-ckt]')) refreshChecks(true); });
   g('fprice').addEventListener('input', updateBal); g('fpaid').addEventListener('input', updateBal);
   g('ffull').onclick = () => { g('fpaid').value = g('fprice').value; if (!g('fpd').value) g('fpd').value = toISO(today()); updateBal(); };
   $$('[data-today]', el).forEach(b => b.onclick = () => { const i = g(b.dataset.today); i.value = toISO(today()); i.dispatchEvent(new Event('change')); });
@@ -719,7 +725,7 @@ function chipMenu(ch, x, y) {
 }
 function askCheckTime(j, d) {
   const dl = dialog(`<div class="hd"><h2>เวลานัดตรวจซ้ำ</h2><div class="mut">งาน ${esc(j.no)} • ${esc(custOf(j).name)} • วันที่ ${fmtDate(d)}</div></div>
-  <div class="bd"><div class="f"><label>เวลา</label><input id="ctm" list="dlTime2" value="${esc(J.timeMap(j).get(fmtDate(d)) || '')}" placeholder="${j.serviceTime ? esc(j.serviceTime) + ' (ตามนัดหลัก)' : 'ไม่ระบุ'}"></div><div class="note">ปล่อยว่าง = ใช้เวลาเดียวกับนัดลงหน้างาน</div>${dataList('dlTime2', timeChoices().slice(1))}</div>
+  <div class="bd"><div class="f"><label>เวลา</label><input id="ctm" type="time" value="${esc(J.timeMap(j).get(fmtDate(d)) || '')}"></div><div class="note">ปล่อยว่าง = ใช้เวลาเดียวกับนัดลงหน้างาน${j.serviceTime ? ' (' + esc(j.serviceTime) + ')' : ''}</div>${dataList('dlTime2', timeChoices().slice(1))}</div>
   <div class="ft"><span class="err" id="cterr"></span><button class="btn" id="ctc">ยกเลิก</button><button class="btn p" id="cts">✔ บันทึก</button></div>`, 'sm');
   $('#ctc', dl.el).onclick = dl.close;
   $('#cts', dl.el).onclick = async () => {
