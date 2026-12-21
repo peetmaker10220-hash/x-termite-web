@@ -12,7 +12,10 @@ header.top .sp{flex:1}
 .pillbtn{border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:4px 12px;font-size:14px}
 .pillbtn:hover{background:rgba(255,255,255,.25)}
 .hdate{font-size:14px;white-space:nowrap}
-.avatar{width:42px;height:42px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:700}
+.hlogo{background:#fff;border-radius:12px;padding:4px 8px;height:56px;display:flex;align-items:center;flex:none}.hlogo img{height:48px;width:auto;display:block}
+.logobox{border:1px dashed var(--border);border-radius:10px;height:84px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;background:#fff}.logobox img{max-height:74px;max-width:100%}
+.urow{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #EEF2EF}.uph{border:0;background:none;padding:0;border-radius:50%}
+.avatar{padding:0;overflow:hidden;cursor:pointer;color:#fff;font-size:18px;width:42px;height:42px;border-radius:50%;border:2px solid #fff;object-fit:cover;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:700}
 main{padding:14px 20px 40px;max-width:1500px;margin:0 auto}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;cursor:pointer}
@@ -89,7 +92,7 @@ table.t tr.row{cursor:pointer}table.t tr.row:hover td{background:var(--sel)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1F2A24;color:#fff;padding:10px 18px;border-radius:12px;z-index:90;font-size:14.5px;max-width:90vw}
 .banner{background:#FFF8E1;border:1px solid #FFE082;color:#7A5B00;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:13.5px}
 @media (max-width:800px){
- main{padding:10px 10px 40px}header.top{padding:10px 12px}header.top h1{font-size:19px}.hdate{display:none}
+ main{padding:10px 10px 40px}header.top{padding:10px 12px}header.top h1{font-size:19px}.hlogo{height:42px;padding:3px 6px}.hlogo img{height:36px}.hdate{display:none}
  .cols,.pair,.rep{grid-template-columns:1fr}.cols{gap:0}
  .ov{padding:0}.dlg{border-radius:0;min-height:100vh}.dlg .ft{border-radius:0}
  .cal .day{min-height:84px;padding:2px}.chip{font-size:10.5px;padding:0 3px}.cal .dh{font-size:12px}

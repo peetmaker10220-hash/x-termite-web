@@ -186,13 +186,15 @@ function reminders() {
 }
 
 /* ===================== ที่เก็บข้อมูล ===================== */
-let customers = [], jobs = [], shop = {...DEFAULT_SHOP}, user = null, access = [];
+let customers = [], jobs = [], shop = {...DEFAULT_SHOP}, user = null, access = [], profiles = {}, brand = {};
+const DEFAULT_APP_LOGO = '__APP_LOGO__', DEFAULT_DOC_LOGO = '__DOC_LOGO__';
+const appLogo = () => brand.appLogo || DEFAULT_APP_LOGO, docLogo = () => brand.docLogo || DEFAULT_DOC_LOGO;
 const LOCAL_KEY = 'termiteWeb_v1';
 const Store = {
   mode: FIREBASE_CONFIG ? 'firebase' : 'local', db: null,
   async init(onChange) {
     if (this.mode === 'local') {
-      try { const d = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); if (d) { customers = d.customers || []; jobs = d.jobs || []; shop = {...DEFAULT_SHOP, ...(d.shop || {})}; } } catch (e) {}
+      try { const d = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); if (d) { customers = d.customers || []; jobs = d.jobs || []; shop = {...DEFAULT_SHOP, ...(d.shop || {})}; profiles = d.profiles || {}; brand = d.brand || {}; } } catch (e) {}
       onChange(); return;
     }
     this.db = firebase.firestore();
@@ -200,10 +202,21 @@ const Store = {
     const fail = e => showError('อ่านข้อมูลจาก Firebase ไม่ได้: ' + e.message + '\n\nตรวจว่าอีเมลนี้อยู่ในรายชื่อที่อนุญาตใน Firestore rules แล้ว');
     this.db.collection('customers').onSnapshot(s => { customers = s.docs.map(d => ({...blankCustomer(), ...d.data()})); loaded.c = 1; ch(); }, fail);
     this.db.collection('jobs').onSnapshot(s => { jobs = s.docs.map(d => ({...blankJob(), ...d.data()})); loaded.j = 1; ch(); }, fail);
+    this.db.collection('profiles').onSnapshot(s => { profiles = {}; s.docs.forEach(d => profiles[d.id] = d.data()); if (loaded.c && loaded.j && loaded.s) onChange(); }, () => {});
+    this.db.collection('meta').doc('brand').onSnapshot(s => { brand = s.exists ? s.data() : {}; if (loaded.c && loaded.j && loaded.s) onChange(); }, () => {});
     this.db.collection('meta').doc('access').onSnapshot(s => { access = s.exists ? (s.data().emails || []) : []; }, () => {});
     this.db.collection('meta').doc('shop').onSnapshot(s => { shop = {...DEFAULT_SHOP, ...(s.exists ? s.data() : {})}; loaded.s = 1; ch(); }, fail);
   },
-  saveLocal() { localStorage.setItem(LOCAL_KEY, JSON.stringify({customers, jobs, shop})); },
+  saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({customers, jobs, shop, profiles, brand})); } catch (e) { showError('เก็บข้อมูลในเบราว์เซอร์ไม่ได้ (พื้นที่เต็ม): ' + e.message); } },
+  async putProfile(email, p) {
+    email = email.toLowerCase();
+    if (this.mode === 'local') { if (p) profiles[email] = p; else delete profiles[email]; this.saveLocal(); return; }
+    if (p) await this.db.collection('profiles').doc(email).set(this.stamp(p)); else await this.db.collection('profiles').doc(email).delete();
+  },
+  async putBrand(b) {
+    if (this.mode === 'local') { brand = b; this.saveLocal(); return; }
+    await this.db.collection('meta').doc('brand').set(this.stamp(b));
+  },
   stamp: o => ({...o, updatedAt: new Date().toISOString(), updatedBy: user ? user.email : 'local'}),
   async putCustomer(c) {
     if (this.mode === 'local') { const i = customers.findIndex(x => x.code === c.code); i >= 0 ? customers[i] = c : customers.push(c); this.saveLocal(); return; }
@@ -324,6 +337,7 @@ function render() {
   $('#shopName').textContent = shop.name || 'X ฉีดปลวก';
   document.title = (shop.name || 'X ฉีดปลวก') + ' - บันทึกข้อมูลลูกค้า';
   const d = new Date(); $('#hdate').textContent = 'วัน' + TH_DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + TH_MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  renderHeader();
   renderCards();
   $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   ({jobs: renderJobs, cust: renderCustomers, cal: renderCalendar, rep: renderReport})[tab]();
@@ -341,6 +355,66 @@ function renderCards() {
     card('due', '⏰', '#FDECEC', '#C62828', 'ค้างชำระ', due.length, 'งาน', 'ยอดค้าง ' + money(due.reduce((s, j) => s + J.balance(j), 0)) + ' บาท', 'var(--red)') +
     card('paid', '✅', '#E8F5E9', '#2E7D32', 'ชำระครบแล้ว', paid.length, 'งาน', 'รับแล้ว ' + money(conf.reduce((s, j) => s + J.paid(j), 0)) + ' บาท', 'var(--g)') +
     card('follow', '🔔', '#FFF3E0', '#B26A00', 'ต้องติดตาม', rem.length, 'งาน', `ตรวจซ้ำ ${nCheck} • ประกัน ${rem.length - nCheck}`, 'var(--org)');
+}
+
+/* ---------- รูปโปรไฟล์ และโลโก้ร้าน ---------- */
+function photoOf(email) {
+  email = String(email || '').toLowerCase();
+  const p = profiles[email];
+  if (p && p.photo) return p.photo;
+  if (user && user.email && user.email.toLowerCase() === email && user.photoURL) return user.photoURL;
+  return '';
+}
+function nameOf(email) { const p = profiles[String(email || '').toLowerCase()]; return (p && p.name) || (user && user.email === email && user.displayName) || String(email || '').split('@')[0]; }
+function avatarHTML(email, size = 34) {
+  const ph = photoOf(email), n = nameOf(email) || '?';
+  return ph ? `<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle">`
+    : `<span style="width:${size}px;height:${size}px;border-radius:50%;background:#E8F5E9;color:#2E7D32;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(size * .45)}px;vertical-align:middle">${esc([...n][0].toUpperCase())}</span>`;
+}
+function renderHeader() {
+  $('#hlogo').innerHTML = `<img src="${esc(appLogo())}" alt="${esc(shop.name)}">`;
+  const me = user ? user.email : 'local';
+  $('#avatar').innerHTML = user ? avatarHTML(me, 40) : '👤';
+  $('#avatar').title = user ? nameOf(me) + ' • ' + me : 'โหมดทดลอง';
+}
+/** ย่อรูปก่อนเก็บ (เก็บใน Firestore เป็นข้อความ ไม่ต้องใช้ Storage) */
+function pickImage({max = 256, square = false, png = false} = {}) {
+  return new Promise((res, rej) => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const img = new Image(), url = URL.createObjectURL(f);
+      img.onload = () => {
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (square) { const m = Math.min(sw, sh); sx = (sw - m) / 2; sy = (sh - m) / 2; sw = sh = m; }
+        const k = Math.min(1, max / Math.max(sw, sh)), cv = document.createElement('canvas');
+        cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+        const g = cv.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); }
+        g.imageSmoothingQuality = 'high'; g.drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        const out = cv.toDataURL(png ? 'image/png' : 'image/jpeg', .85);
+        if (out.length > 700000) rej(new Error('รูปใหญ่เกินไป ลองใช้รูปที่เล็กลง')); else res(out);
+      };
+      img.onerror = () => rej(new Error('เปิดไฟล์รูปไม่ได้'));
+      img.src = url;
+    };
+    inp.click();
+  });
+}
+async function changePhoto(email) {
+  try {
+    const ph = await pickImage({max: 200, square: true});
+    await Store.putProfile(email, {...(profiles[email.toLowerCase()] || {}), photo: ph});
+    toast('เปลี่ยนรูปโปรไฟล์แล้ว'); afterWrite(); return ph;
+  } catch (e) { showError(e.message); }
+}
+function profileMenu(x, y) {
+  if (!user) { toast('โหมดทดลอง: ยังไม่ได้ล็อกอิน'); return; }
+  const me = user.email;
+  menu(x, y, [{head: nameOf(me) + ' • ' + me}, ['📷 เปลี่ยนรูปโปรไฟล์', () => changePhoto(me)],
+    ...(profiles[me.toLowerCase()] && profiles[me.toLowerCase()].photo ? [['↺ ใช้รูปจากบัญชี Google', async () => { const p = {...profiles[me.toLowerCase()]}; delete p.photo; await Store.putProfile(me, p); afterWrite(); }]] : []),
+    ['✏️ เปลี่ยนชื่อที่แสดง', async () => { const n = prompt('ชื่อที่แสดง', nameOf(me)); if (n == null) return; await Store.putProfile(me, {...(profiles[me.toLowerCase()] || {}), name: n.trim()}); afterWrite(); }],
+    '-', ['🚪 ออกจากระบบ', () => firebase.auth().signOut().then(() => location.reload())]]);
 }
 
 /* ---------- แท็บงาน ---------- */
@@ -437,7 +511,7 @@ function openJob(j, presetCustomer, presetDate) {
   const everyOpts = [1, 2, 3, 4, 6, 12].map(n => 'ทุก ' + n + ' เดือน').concat(['ตรวจครั้งเดียว', 'ไม่นัดตรวจซ้ำ']);
   const everyLabel = n => n < 0 ? 'ตรวจครั้งเดียว' : n === 0 ? 'ไม่นัดตรวจซ้ำ' : 'ทุก ' + n + ' เดือน';
   const custOpts = () => customers.slice().sort((a, b) => b.code.localeCompare(a.code)).map(c => `<option value="${esc(c.code)}"${c.code === j.customerCode ? ' selected' : ''}>${esc(c.code)}  ${esc(c.name)}${c.phone ? '  •  ' + esc(c.phone) : ''}</option>`).join('');
-  const d = dialog(`<div class="hd"><h2>${isNew ? 'เพิ่มงานใหม่' : 'แก้ไขงาน ' + esc(j.no)}</h2><div class="mut">${isNew ? 'ช่องที่มี * ต้องกรอก • วันนัดตรวจซ้ำคำนวณให้อัตโนมัติตามรอบที่เลือก' : 'เพิ่มเข้าระบบเมื่อ ' + esc(j.createdDate || '-') + ' • แก้ไขข้อมูลแล้วกดบันทึก'}</div></div>
+  const d = dialog(`<div class="hd"><h2>${isNew ? 'เพิ่มงานใหม่' : 'แก้ไขงาน ' + esc(j.no)}</h2><div class="mut">${isNew ? 'ช่องที่มี * ต้องกรอก • วันนัดตรวจซ้ำคำนวณให้อัตโนมัติตามรอบที่เลือก' : 'เพิ่มเข้าระบบเมื่อ ' + esc(j.createdDate || '-') + (j.updatedBy && j.updatedBy !== 'local' ? ' • แก้ไขล่าสุดโดย ' + avatarHTML(j.updatedBy, 20) + ' ' + esc(nameOf(j.updatedBy)) : '') + ' • แก้ไขข้อมูลแล้วกดบันทึก'}</div></div>
   <div class="bd"><div class="cols"><div>
     <div class="sec">👤 ลูกค้า</div>
     <div class="f"><input id="fcq" placeholder="พิมพ์ชื่อ เบอร์ หรือรหัส เพื่อค้นหาลูกค้า"></div>
@@ -697,7 +771,7 @@ function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); for (co
 
 /* ===================== เอกสาร (พิมพ์ / บันทึกเป็น PDF จากเบราว์เซอร์) ===================== */
 function docHead(no, dateTxt) {
-  return `<div class="dh"><div class="dl"><img src="__DOC_LOGO__" alt=""><div><div class="sn">${esc(shop.name)}</div><div class="si">${esc(shop.address)}${shop.phone ? '<br>โทร ' + esc(shop.phone) : ''}${shop.taxId ? '<br>เลขประจำตัวผู้เสียภาษี ' + esc(shop.taxId) : ''}</div></div></div>
+  return `<div class="dh"><div class="dl"><img src="${docLogo()}" alt=""><div><div class="sn">${esc(shop.name)}</div><div class="si">${esc(shop.address)}${shop.phone ? '<br>โทร ' + esc(shop.phone) : ''}${shop.taxId ? '<br>เลขประจำตัวผู้เสียภาษี ' + esc(shop.taxId) : ''}</div></div></div>
   <div class="dr">${no}<br>${dateTxt}</div></div>`;
 }
 const DOC_CSS = `@page{size:A4;margin:16mm 16mm 14mm}*{box-sizing:border-box}body{font-family:"Sarabun","Leelawadee UI",Tahoma,sans-serif;font-size:14.5px;color:#111;margin:0}
@@ -796,15 +870,40 @@ function openShop() {
   </div><div>
     <div class="sec">📜 เงื่อนไขในสัญญา</div>
     <div class="f"><textarea id="sterms" style="min-height:220px">${esc(s.terms)}</textarea><div class="note">แต่ละข้อคั่นด้วยบรรทัดว่าง • ตัวแปร: {รายละเอียดงาน} {วันที่ลงหน้างาน} {ค่าบริการ} {ค่าบริการตัวอักษร} {การชำระแล้ว} {ประกันเดือน} {ตรวจซ้ำเดือน} {ชื่อร้าน} {ชื่อลูกค้า}</div></div>
+    <div class="sec">🖼️ โลโก้ประจำร้าน</div>
+    <div class="pair"><div class="f"><label>บนหัวเว็บ (สี)</label><div class="logobox" id="blApp"><img src="${esc(appLogo())}" alt=""></div><div class="line"><button class="btn sm" id="blAppUp">เปลี่ยนรูป</button>${brand.appLogo ? '<button class="btn sm" id="blAppRe">ใช้แบบเดิม</button>' : ''}</div></div>
+      <div class="f"><label>บนเอกสาร (ขาวดำ)</label><div class="logobox" id="blDoc"><img src="${esc(docLogo())}" alt=""></div><div class="line"><button class="btn sm" id="blDocUp">เปลี่ยนรูป</button>${brand.docLogo ? '<button class="btn sm" id="blDocRe">ใช้แบบเดิม</button>' : ''}</div></div></div>
+    <div class="sec">👥 ผู้ใช้ระบบ และรูปโปรไฟล์</div>
+    <div id="sacc"></div>
+    ${Store.mode === 'firebase' ? '<button class="btn sm" id="saccAdd">＋ เพิ่มอีเมล</button><div class="note" style="margin-top:6px">แตะรูปเพื่อเปลี่ยนรูปโปรไฟล์ของอีเมลนั้น • เจ้าของ 3 อีเมลในกฎ Firestore เข้าได้เสมอ</div>' : '<div class="note">ใช้ได้เมื่อเชื่อม Firebase แล้ว</div>'}
     <div class="sec">🔄 ข้อมูลกับโปรแกรมบนเครื่อง</div>
     <div class="note" style="margin-bottom:8px">ใช้ไฟล์ customers.csv และ jobs.csv รูปแบบเดียวกับโปรแกรมบนเครื่อง (ในโฟลเดอร์ X_Termite_treatment)</div>
-    ${Store.mode === 'firebase' ? `<div class="sec">🔑 อีเมลที่เข้าใช้ระบบได้</div><div class="f"><textarea id="sacc" placeholder="อีเมลละบรรทัด">${esc((access || []).join('\n'))}</textarea><div class="note">อีเมล Google ละ 1 บรรทัด • อีเมลเจ้าของที่ใส่ไว้ในกฎ Firestore เข้าได้เสมอ</div></div>` : ''}
     <div class="line" style="flex-wrap:wrap"><button class="btn" id="simp">⬆ นำเข้า CSV...</button><button class="btn" id="sexp">⬇ ส่งออก CSV</button>${Store.mode === 'firebase' ? '<button class="btn r" id="sout">ออกจากระบบ</button>' : ''}</div>
     <input type="file" id="sfile" accept=".csv" multiple hidden>
   </div></div></div>
   <div class="ft"><span class="err" id="serr"></span><button class="btn" id="sc">ยกเลิก</button><button class="btn p" id="ss">✔ บันทึก</button></div>`);
   const el = d.el, g = id => $('#' + id, el);
   g('sc').onclick = d.close;
+  // โลโก้
+  const logoUp = async (key, opts) => { try { const img = await pickImage(opts); await Store.putBrand({...brand, [key]: img}); toast('เปลี่ยนโลโก้แล้ว'); d.close(); afterWrite(); openShop(); } catch (e) { g('serr').textContent = e.message; } };
+  const logoRe = async key => { const b = {...brand}; delete b[key]; await Store.putBrand(b); d.close(); afterWrite(); openShop(); };
+  g('blAppUp').onclick = () => logoUp('appLogo', {max: 480, png: true});
+  g('blDocUp').onclick = () => logoUp('docLogo', {max: 600, png: true});
+  if (g('blAppRe')) g('blAppRe').onclick = () => logoRe('appLogo');
+  if (g('blDocRe')) g('blDocRe').onclick = () => logoRe('docLogo');
+  // รายชื่อผู้ใช้
+  const owners = ['peetmaker10220@gmail.com', 'peetmaker3627@gmail.com', 'sittichaik@gmail.com'];
+  let accRows = [...new Set([...owners, ...(access || [])])];
+  const drawAcc = () => {
+    g('sacc').innerHTML = (Store.mode === 'firebase' ? accRows : []).map((em, i) => `<div class="urow"><button class="uph" data-uph="${i}" title="เปลี่ยนรูปโปรไฟล์">${avatarHTML(em, 36)}</button>
+      <div style="flex:1;min-width:0"><input data-uem="${i}" value="${esc(em)}" ${owners.includes(em) ? 'disabled' : ''} placeholder="อีเมล Google"><input data-unm="${i}" value="${esc((profiles[em] || {}).name || '')}" placeholder="ชื่อที่แสดง (ไม่บังคับ)" style="margin-top:4px"></div>
+      ${owners.includes(em) ? '<span class="pill g">เจ้าของ</span>' : `<button class="btn sm r" data-udel="${i}">ลบ</button>`}</div>`).join('');
+    $$('[data-uph]', el).forEach(b => b.onclick = async () => { readAcc(); const em = accRows[+b.dataset.uph].trim().toLowerCase(); if (!em) return; const ph = await changePhoto(em); if (ph) drawAcc(); });
+    $$('[data-udel]', el).forEach(b => b.onclick = () => { readAcc(); accRows.splice(+b.dataset.udel, 1); drawAcc(); });
+  };
+  const readAcc = () => { $$('[data-uem]', el).forEach(i => accRows[+i.dataset.uem] = i.value.trim().toLowerCase()); };
+  drawAcc();
+  if (g('saccAdd')) g('saccAdd').onclick = () => { readAcc(); accRows.push(''); drawAcc(); const ins = $$('[data-uem]', el); ins[ins.length - 1].focus(); };
   g('sexp').onclick = exportData;
   if (g('sout')) g('sout').onclick = () => firebase.auth().signOut().then(() => location.reload());
   g('simp').onclick = () => g('sfile').click();
@@ -830,10 +929,12 @@ function openShop() {
     const ns = {name: g('sn').value.trim() || 'X ฉีดปลวก', address: g('sa').value.trim(), phone: g('sp').value.trim(), taxId: g('st').value.trim(),
       warrantyMonths: n('sw', 0), inspectionMonths: n('si', 1), reminderDays: n('sr', 0), quoteValidDays: n('sq', 1), terms: g('sterms').value.trim() || DEFAULT_TERMS.join('\n\n')};
     try {
-      if (g('sacc')) {
-        const list = [...new Set(g('sacc').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
+      if (Store.mode === 'firebase') {
+        readAcc();
+        const list = [...new Set(accRows.map(x => x.trim().toLowerCase()).filter(Boolean))];
         const bad = list.find(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
         if (bad) throw new Error('อีเมลไม่ถูกต้อง: ' + bad);
+        for (const i of $$('[data-unm]', el)) { const em = accRows[+i.dataset.unm]; if (!em || !list.includes(em)) continue; const nm = i.value.trim(), cur = profiles[em] || {}; if ((cur.name || '') !== nm) await Store.putProfile(em, {...cur, name: nm}); }
         await Store.db.collection('meta').doc('access').set({emails: list, updatedAt: new Date().toISOString(), updatedBy: user.email});
         access = list;
       }
@@ -845,6 +946,7 @@ function openShop() {
 function bindGlobal() {
   $('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
   $('#shopBtn').onclick = openShop;
+  $('#avatar').onclick = e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); profileMenu(r.right - 240, r.bottom + 6); };
   $('#cards').addEventListener('click', e => {
     const c = e.target.closest('[data-go]'); if (!c) return;
     const k = c.dataset.go;
@@ -877,7 +979,7 @@ function boot() {
   if (!FIREBASE_CONFIG) { startApp(); return; }
   firebase.initializeApp(FIREBASE_CONFIG);
   firebase.auth().onAuthStateChanged(u => {
-    if (u) { user = u; $('#avatar').textContent = (u.displayName || u.email || '?').slice(0, 1).toUpperCase(); $('#avatar').title = u.email; startApp(); }
+    if (u) { user = u; startApp(); }
     else { $('#login').classList.remove('hidden'); $('#app').classList.add('hidden'); }
   });
   $('#gsign').onclick = () => firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => { $('#lerr').textContent = 'ล็อกอินไม่สำเร็จ: ' + e.message; });
