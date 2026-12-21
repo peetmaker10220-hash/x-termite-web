@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X ฉีดปลวก - บันทึกข้อมูลลูกค้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+__CSS__
+</style>
+__FIREBASE__
+</head>
+<body>
+<div id="login" class="login hidden">
+  <img src="__DOC_LOGO__" alt="" style="max-width:240px">
+  <h2 style="margin:14px 0 4px">ระบบบันทึกข้อมูลลูกค้า</h2>
+  <p class="mut">เข้าใช้งานด้วยบัญชี Google ที่ได้รับอนุญาต</p>
+  <button class="btn p" id="gsign" style="margin-top:10px">เข้าสู่ระบบด้วย Google</button>
+  <div class="red" id="lerr" style="margin-top:12px;font-size:14px"></div>
+</div>
+<div id="app" class="hidden">
+<header class="top">
+  <div class="logo"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+  <div><h1 id="shopName">X ฉีดปลวก</h1><div class="sub">ระบบบันทึกข้อมูลลูกค้า • บริการกำจัดและป้องกันปลวก</div></div>
+  <span class="sp"></span>
+  <button class="pillbtn" id="shopBtn">✎ ข้อมูลร้าน</button>
+  <span class="hdate" id="hdate"></span>
+  <div class="avatar" id="avatar">👤</div>
+</header>
+<main>
+  <div id="modeNote"></div>
+  <div class="cards" id="cards"></div>
+  <div class="tabs"><button data-tab="jobs" class="on">📄 งาน</button><button data-tab="cust">👤 ลูกค้า</button><button data-tab="cal">📅 ปฏิทินนัดงาน</button><button data-tab="rep">📊 รายงานรายเดือน</button></div>
+  <div id="content"></div>
+  <div class="foot">เวอร์ชันเว็บ • ส่งออก/นำเข้าข้อมูลกับโปรแกรมบนเครื่องได้ที่ปุ่ม "ข้อมูลร้าน"</div>
+</main>
+</div>
+<script>
+__JS__
+</script>
+</body>
+</html>

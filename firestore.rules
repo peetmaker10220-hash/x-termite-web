@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ใส่อีเมล Google ที่อนุญาตให้ใช้ระบบ (ตัวพิมพ์เล็กทั้งหมด) คั่นด้วยเครื่องหมายจุลภาค
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['your.email@gmail.com'];
+    }
+    match /{document=**} {
+      allow read, write: if allowed();
+    }
+  }
+}
