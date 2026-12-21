@@ -1,11 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ใส่อีเมล Google ที่อนุญาตให้ใช้ระบบ (ตัวพิมพ์เล็กทั้งหมด) คั่นด้วยเครื่องหมายจุลภาค
+    // เจ้าของระบบ: เข้าได้เสมอ (แก้รายชื่อนี้ได้ที่ Firestore > Rules)
+    function owner() {
+      return request.auth.token.email in [
+        'peetmaker10220@gmail.com',
+        'peetmaker3627@gmail.com',
+        'sittichaik@gmail.com'
+      ];
+    }
+    // อีเมลที่เพิ่มภายหลังจากหน้าเว็บ (ปุ่ม "ข้อมูลร้าน" > อีเมลที่เข้าใช้ระบบได้)
+    function listed() {
+      return exists(/databases/$(database)/documents/meta/access)
+        && request.auth.token.email in get(/databases/$(database)/documents/meta/access).data.emails;
+    }
     function allowed() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in ['your.email@gmail.com'];
+        && (owner() || listed());
     }
     match /{document=**} {
       allow read, write: if allowed();

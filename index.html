@@ -320,7 +320,7 @@ function reminders() {
 }
 
 /* ===================== ที่เก็บข้อมูล ===================== */
-let customers = [], jobs = [], shop = {...DEFAULT_SHOP}, user = null;
+let customers = [], jobs = [], shop = {...DEFAULT_SHOP}, user = null, access = [];
 const LOCAL_KEY = 'termiteWeb_v1';
 const Store = {
   mode: FIREBASE_CONFIG ? 'firebase' : 'local', db: null,
@@ -334,6 +334,7 @@ const Store = {
     const fail = e => showError('อ่านข้อมูลจาก Firebase ไม่ได้: ' + e.message + '\n\nตรวจว่าอีเมลนี้อยู่ในรายชื่อที่อนุญาตใน Firestore rules แล้ว');
     this.db.collection('customers').onSnapshot(s => { customers = s.docs.map(d => ({...blankCustomer(), ...d.data()})); loaded.c = 1; ch(); }, fail);
     this.db.collection('jobs').onSnapshot(s => { jobs = s.docs.map(d => ({...blankJob(), ...d.data()})); loaded.j = 1; ch(); }, fail);
+    this.db.collection('meta').doc('access').onSnapshot(s => { access = s.exists ? (s.data().emails || []) : []; }, () => {});
     this.db.collection('meta').doc('shop').onSnapshot(s => { shop = {...DEFAULT_SHOP, ...(s.exists ? s.data() : {})}; loaded.s = 1; ch(); }, fail);
   },
   saveLocal() { localStorage.setItem(LOCAL_KEY, JSON.stringify({customers, jobs, shop})); },
@@ -931,6 +932,7 @@ function openShop() {
     <div class="f"><textarea id="sterms" style="min-height:220px">${esc(s.terms)}</textarea><div class="note">แต่ละข้อคั่นด้วยบรรทัดว่าง • ตัวแปร: {รายละเอียดงาน} {วันที่ลงหน้างาน} {ค่าบริการ} {ค่าบริการตัวอักษร} {การชำระแล้ว} {ประกันเดือน} {ตรวจซ้ำเดือน} {ชื่อร้าน} {ชื่อลูกค้า}</div></div>
     <div class="sec">🔄 ข้อมูลกับโปรแกรมบนเครื่อง</div>
     <div class="note" style="margin-bottom:8px">ใช้ไฟล์ customers.csv และ jobs.csv รูปแบบเดียวกับโปรแกรมบนเครื่อง (ในโฟลเดอร์ X_Termite_treatment)</div>
+    ${Store.mode === 'firebase' ? `<div class="sec">🔑 อีเมลที่เข้าใช้ระบบได้</div><div class="f"><textarea id="sacc" placeholder="อีเมลละบรรทัด">${esc((access || []).join('\n'))}</textarea><div class="note">อีเมล Google ละ 1 บรรทัด • อีเมลเจ้าของที่ใส่ไว้ในกฎ Firestore เข้าได้เสมอ</div></div>` : ''}
     <div class="line" style="flex-wrap:wrap"><button class="btn" id="simp">⬆ นำเข้า CSV...</button><button class="btn" id="sexp">⬇ ส่งออก CSV</button>${Store.mode === 'firebase' ? '<button class="btn r" id="sout">ออกจากระบบ</button>' : ''}</div>
     <input type="file" id="sfile" accept=".csv" multiple hidden>
   </div></div></div>
@@ -961,7 +963,15 @@ function openShop() {
     const n = (id, min) => { const v = parseInt(g(id).value, 10); return isNaN(v) ? min : Math.max(min, v); };
     const ns = {name: g('sn').value.trim() || 'X ฉีดปลวก', address: g('sa').value.trim(), phone: g('sp').value.trim(), taxId: g('st').value.trim(),
       warrantyMonths: n('sw', 0), inspectionMonths: n('si', 1), reminderDays: n('sr', 0), quoteValidDays: n('sq', 1), terms: g('sterms').value.trim() || DEFAULT_TERMS.join('\n\n')};
-    try { await Store.putShop(ns); d.close(); toast('บันทึกข้อมูลร้านแล้ว'); afterWrite(); } catch (e) { g('serr').textContent = e.message; }
+    try {
+      if (g('sacc')) {
+        const list = [...new Set(g('sacc').value.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
+        const bad = list.find(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+        if (bad) throw new Error('อีเมลไม่ถูกต้อง: ' + bad);
+        await Store.db.collection('meta').doc('access').set({emails: list, updatedAt: new Date().toISOString(), updatedBy: user.email});
+        access = list;
+      }
+      await Store.putShop(ns); d.close(); toast('บันทึกข้อมูลร้านแล้ว'); afterWrite(); } catch (e) { g('serr').textContent = e.message; }
   };
 }
 
