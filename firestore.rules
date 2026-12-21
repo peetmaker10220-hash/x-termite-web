@@ -6,7 +6,7 @@ service cloud.firestore {
       return request.auth.token.email in [
         'peetmaker10220@gmail.com',
         'peetmaker3627@gmail.com',
-        'sittichaik@gmail.com'
+        'sittichaik0@gmail.com'
       ];
     }
     // อีเมลที่เพิ่มภายหลังจากหน้าเว็บ (ปุ่ม "ข้อมูลร้าน" > อีเมลที่เข้าใช้ระบบได้)

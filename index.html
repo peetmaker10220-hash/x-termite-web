@@ -1042,7 +1042,7 @@ function openShop() {
   if (g('blAppRe')) g('blAppRe').onclick = () => logoRe('appLogo');
   if (g('blDocRe')) g('blDocRe').onclick = () => logoRe('docLogo');
   // รายชื่อผู้ใช้
-  const owners = ['peetmaker10220@gmail.com', 'peetmaker3627@gmail.com', 'sittichaik@gmail.com'];
+  const owners = ['peetmaker10220@gmail.com', 'peetmaker3627@gmail.com', 'sittichaik0@gmail.com'];
   let accRows = [...new Set([...owners, ...(access || [])])];
   const drawAcc = () => {
     g('sacc').innerHTML = (Store.mode === 'firebase' ? accRows : []).map((em, i) => `<div class="urow"><button class="uph" data-uph="${i}" title="เปลี่ยนรูปโปรไฟล์">${avatarHTML(em, 36)}</button>
