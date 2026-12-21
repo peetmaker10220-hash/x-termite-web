@@ -3,7 +3,14 @@
  * ใส่ค่า firebaseConfig ของโปรเจกต์ Firebase ใหม่ที่นี่ (Project settings > Your apps > Web app)
  * ถ้ายังเป็น null เว็บจะทำงานแบบ "โหมดทดลอง" เก็บข้อมูลไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น
  */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBrBj0snz-qqZckA7x2df9KBDYJM256IeI",
+  authDomain: "x-termite.firebaseapp.com",
+  projectId: "x-termite",
+  storageBucket: "x-termite.firebasestorage.app",
+  messagingSenderId: "172436208036",
+  appId: "1:172436208036:web:04508b2f7525086d25e931"
+};
 
 /* ===================== เครื่องมือทั่วไป ===================== */
 const $ = (s, el = document) => el.querySelector(s);
